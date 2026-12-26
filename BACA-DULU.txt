@@ -19,8 +19,8 @@ Kalau filenya memang dari repo resmi: More info > Run anyway.
 
 KALAU TIDAK BISA MENCETAK
 - PC induk harus menyala, tidak tidur, dan memakai WiFi yang sama (bukan WiFi tamu).
-- Buka aplikasi di PC klien, tekan "Pasang / perbaiki printer" lagi. Ini juga membetulkan IP yang berubah.
-- Supaya IP tidak berubah, kunci IP PC induk di router (DHCP reservation).
+- IP PC induk boleh berubah. PC klien menyesuaikan sendiri dalam beberapa menit.
+- Masih gagal? Buka aplikasi di PC klien, tekan "Pasang / perbaiki printer" lagi.
 - Router: matikan "AP Isolation" / "Client Isolation".
 - Catatan error ada di PC induk: tombol "Buka catatan".
 
@@ -31,3 +31,4 @@ BATASAN
 
 UPDATE
 Klik "Cek update" di bawah aplikasi. Dijalankan di tiap PC, termasuk PC induk.
+Dari versi 1.0.0: setelah update, tekan "Pasang / perbaiki printer" sekali di tiap PC klien.

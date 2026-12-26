@@ -1,4 +1,4 @@
-versi=1.0.0
-catatan=Versi pertama
-PrinterKantor.exe=62b426168b2a16a8501000bd438eb87852b2c0b024e728f8b8e16f5f392b1513
-PrinterKantorService.exe=bfd8cf5b507510a7c2a97b2c882e136a5e7d1bd73879692d796465a2425ce28c
+versi=1.0.1
+catatan=PC klien otomatis mengikuti kalau IP PC induk berubah. Setelah update, tekan Pasang / perbaiki printer sekali di tiap PC klien.
+PrinterKantor.exe=11c06d9fe28b08c04550b728087d866bc9b45b0c417339b5f3dae0252b25315b
+PrinterKantorService.exe=5048993dc384dadc7d3b899dd7a4f4be1b6172e57864ed2fa307c570d1ccba5c

@@ -11,14 +11,14 @@ namespace PrinterKantor
     static class Log
     {
         static readonly object gate = new object();
-        public static string Dir = Const.LogDir;
+        public static string Dir = Const.LogDir, Name = "induk.log";
         public static void Add(string s)
         {
             lock (gate)
             {
                 try
                 {
-                    string f = Path.Combine(Dir, "induk.log");
+                    string f = Path.Combine(Dir, Name);
                     if (File.Exists(f) && new FileInfo(f).Length > 1000000)
                     {
                         File.Delete(f + ".lama"); File.Move(f, f + ".lama");
@@ -136,8 +136,20 @@ namespace PrinterKantor
         protected override void OnStop() { if (srv != null) srv.Stop(); Log.Add("Layanan berhenti"); }
     }
 
+    class ClientService : ServiceBase
+    {
+        Follower f;
+        public ClientService() { ServiceName = Const.ClientService; }
+        protected override void OnStart(string[] args) { f = Follower.Real(Log.Add); f.Start(); Log.Add("Pemantau PC induk mulai"); }
+        protected override void OnStop() { f.Stop(); Log.Add("Pemantau PC induk berhenti"); }
+    }
+
     static class Program
     {
-        static void Main() { ServiceBase.Run(new WinService()); }
+        static void Main(string[] a)
+        {
+            if (a.Length > 0 && a[0] == "klien") { Log.Name = "klien.log"; ServiceBase.Run(new ClientService()); }
+            else ServiceBase.Run(new WinService());
+        }
     }
 }

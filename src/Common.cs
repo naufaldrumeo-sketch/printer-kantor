@@ -11,8 +11,8 @@ using System.Text;
 
 [assembly: AssemblyTitle("Printer Kantor")]
 [assembly: AssemblyProduct("Printer Kantor")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.5", FrameworkDisplayName = ".NET Framework 4.5")]
 
 namespace PrinterKantor
@@ -24,9 +24,11 @@ namespace PrinterKantor
         public const string Ask = "PRINTERKANTOR?1";
         public const string Reply = "PRINTERKANTOR!1";
         public const string ServiceName = "PrinterKantor";
+        public const string ClientService = "PrinterKantorKlien";
         public const string Env = "Windows x64";
         public static string DataDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PrinterKantor"); } }
         public static string LogDir { get { return Path.Combine(DataDir, "log"); } }
+        public static string ClientIni { get { return Path.Combine(DataDir, "klien.ini"); } }
         public static string HostIni { get { return Path.Combine(DataDir, "induk.ini"); } }
     }
 

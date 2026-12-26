@@ -5,7 +5,7 @@ Berbagi printer USB ke PC lain lewat WiFi, tanpa sharing bawaan Windows. Untuk W
 **[Unduh PrinterKantor.zip](rilis/PrinterKantor.zip)** lalu ikuti [BACA-DULU.txt](BACA-DULU.txt).
 
 ## Cara kerja
-Layanan di PC induk menerima data cetak di TCP 9100 dan meneruskannya ke printer USB. PC klien memakai driver aslinya dengan port TCP/IP standar Windows. PC induk dicari lewat UDP 19100. Firewall dibuka hanya untuk jaringan lokal.
+Layanan di PC induk menerima data cetak di TCP 9100 dan meneruskannya ke printer USB. PC klien memakai driver aslinya dengan port TCP/IP standar Windows. PC induk dicari lewat UDP 19100. Layanan kecil di PC klien memeriksa PC induk tiap 30 detik dan mengarahkan printer ke IP baru bila berubah. Firewall dibuka hanya untuk jaringan lokal.
 
 ## Merilis versi baru
 Di Linux dengan `mono-mcs`, `binutils-mingw-w64-x86-64`, `gcc`, dan `zip`:

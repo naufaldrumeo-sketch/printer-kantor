@@ -32,9 +32,51 @@ namespace PrinterKantor
             return p.ExitCode;
         }
 
-        public static ServiceController Service()
+        public static ServiceController Service(string name = Const.ServiceName)
         {
-            return ServiceController.GetServices().FirstOrDefault(s => s.ServiceName.Equals(Const.ServiceName, StringComparison.OrdinalIgnoreCase));
+            return ServiceController.GetServices().FirstOrDefault(s => s.ServiceName.Equals(name, StringComparison.OrdinalIgnoreCase));
+        }
+        public static bool HasService() { return Service() != null || Service(Const.ClientService) != null; }
+        static void StopService(ServiceController s)
+        {
+            if (s.Status == ServiceControllerStatus.Stopped) return;
+            try { s.Stop(); } catch (InvalidOperationException) { }
+            s.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(30));
+        }
+        static void StartService(string name)
+        {
+            using (var s = new ServiceController(name))
+            {
+                if (s.Status != ServiceControllerStatus.Running && s.Status != ServiceControllerStatus.StartPending) s.Start();
+                s.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(30));
+            }
+        }
+        static void DropService(string name)
+        {
+            using (var s = Service(name))
+            {
+                if (s == null) return;
+                StopService(s);
+                Run("sc.exe", "delete " + name, true);
+            }
+            for (int i = 0; i < 20 && Service(name) != null; i++) Thread.Sleep(250);
+        }
+        /// Mengganti program layanan. Layanan yang sedang jalan dihentikan dulu, lalu dinyalakan lagi.
+        public static void PutServiceExe(string from)
+        {
+            var again = new List<string>();
+            foreach (var n in new[] { Const.ServiceName, Const.ClientService })
+                using (var s = Service(n))
+                    if (s != null && s.Status != ServiceControllerStatus.Stopped) { StopService(s); again.Add(n); }
+            try
+            {
+                Directory.CreateDirectory(InstallDir);
+                string to = Path.Combine(InstallDir, SvcExe);
+                for (int i = 0; ; i++)
+                    try { File.Copy(from, to, true); break; }
+                    catch (IOException) { if (i == 10) throw; Thread.Sleep(500); } // proses lama belum benar-benar tertutup
+            }
+            finally { again.ForEach(StartService); }
         }
         static void EnsureSpooler()
         {
@@ -60,9 +102,8 @@ namespace PrinterKantor
             if (port != null) throw new InvalidOperationException(port);
 
             log("Memasang layanan Printer Kantor...");
-            Directory.CreateDirectory(InstallDir);
             Directory.CreateDirectory(Const.LogDir);
-            File.Copy(Path.Combine(Here, SvcExe), Path.Combine(InstallDir, SvcExe), true);
+            PutServiceExe(Path.Combine(Here, SvcExe));
             var acl = Directory.GetAccessControl(Const.LogDir);
             acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.LocalServiceSid, null), FileSystemRights.Modify,
                 InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
@@ -80,11 +121,7 @@ namespace PrinterKantor
             if (noSleep) { log("Mencegah PC tidur saat dicolok listrik..."); Run("powercfg.exe", "/change standby-timeout-ac 0", false); }
 
             log("Menyalakan layanan...");
-            using (var s = new ServiceController(Const.ServiceName))
-            {
-                s.Start();
-                s.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(30));
-            }
+            StartService(Const.ServiceName);
             var h = Finder.Find("127.0.0.1", 3000).FirstOrDefault();
             if (h == null) throw new InvalidOperationException("Layanan menyala tetapi tidak menjawab. Lihat " + Const.LogDir);
             log("Status printer: " + h.Status);
@@ -98,20 +135,8 @@ namespace PrinterKantor
 
         public static void HostOff(Action<string> log)
         {
-            using (var s = Service())
-            {
-                if (s != null)
-                {
-                    log("Menghentikan layanan...");
-                    if (s.Status != ServiceControllerStatus.Stopped)
-                    {
-                        try { s.Stop(); } catch (InvalidOperationException) { }
-                        s.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(30));
-                    }
-                    Run("sc.exe", "delete " + Const.ServiceName, true);
-                }
-            }
-            for (int i = 0; i < 20 && Service() != null; i++) Thread.Sleep(250);
+            log("Menghentikan layanan...");
+            DropService(Const.ServiceName);
             Run("netsh.exe", "advfirewall firewall delete rule name=\"" + RuleTcp + "\"", false);
             Run("netsh.exe", "advfirewall firewall delete rule name=\"" + RuleUdp + "\"", false);
         }
@@ -144,7 +169,7 @@ namespace PrinterKantor
         }
 
         // ---------- PC KLIEN ----------
-        public static string QueueName(string printer) { return printer + " (Kantor)"; }
+        public static string QueueName(string printer) { return printer + Follower.Suffix; }
 
         public static void Connect(HostInfo h, bool makeDefault, IntPtr hwnd, Action<string> log)
         {
@@ -165,28 +190,37 @@ namespace PrinterKantor
                 Spool.InstallDriver(inf, h.Driver, hwnd);
             }
 
-            string port = "PK_" + h.Ip + "_" + h.Port, q = QueueName(h.Printer), loc = "PC induk: " + h.Name;
+            string port = TcpPort.Name(h.Ip, h.Port), q = QueueName(h.Printer), loc = "PC induk: " + h.Name;
             log("Membuat jalur ke printer...");
-            MakePort(port, h.Ip, h.Port);
+            TcpPort.Make(h.Ip, h.Port);
             if (Spool.Exists(q)) { log("Memperbarui printer yang sudah ada..."); Spool.SetPort(q, port, loc); }
             else { log("Menambahkan printer..."); Spool.Add(q, h.Driver, port, loc); }
+            log("Memasang pemantau IP PC induk...");
+            FollowOn(q, h.Name);
             if (makeDefault) { log("Menjadikan printer utama..."); Spool.MakeDefault(q); }
             log("Status printer: " + h.Status);
         }
 
-        static void MakePort(string name, string ip, int port)
+        // Pemantau IP PC induk di PC klien.
+        static void FollowOn(string queue, string host)
         {
-            var scope = new ManagementScope("root\\cimv2");
-            scope.Options.EnablePrivileges = true;
-            scope.Connect();
-            using (var c = new ManagementClass(scope, new ManagementPath("Win32_TCPIPPrinterPort"), null))
-            using (var o = c.CreateInstance())
-            {
-                o["Name"] = name; o["HostAddress"] = ip; o["PortNumber"] = port;
-                o["Protocol"] = 1;          // RAW
-                o["SNMPEnabled"] = false;   // kalau aktif, Windows salah menandai printer sebagai offline
-                o.Put();
-            }
+            Directory.CreateDirectory(Const.LogDir);
+            var d = Ini.Read(Const.ClientIni); d[queue] = host;
+            Ini.Write(Const.ClientIni, d.SelectMany(x => new[] { x.Key, x.Value }).ToArray());
+            PutServiceExe(Path.Combine(Here, SvcExe));
+            using (var s = Service(Const.ClientService))
+                if (s == null)
+                {
+                    Run("sc.exe", "create " + Const.ClientService + " binPath= \"\\\"" + Path.Combine(InstallDir, SvcExe) + "\\\" klien\" start= auto depend= Spooler DisplayName= \"Printer Kantor (Klien)\"", true);
+                    Run("sc.exe", "failure " + Const.ClientService + " reset= 86400 actions= restart/5000/restart/15000/restart/60000", false);
+                }
+            StartService(Const.ClientService);
+        }
+        public static void RemoveClient()
+        {
+            DropService(Const.ClientService);
+            OurQueues().ForEach(Spool.Delete);
+            File.Delete(Const.ClientIni);
         }
 
         public static List<string> OurQueues()
@@ -277,7 +311,7 @@ namespace PrinterKantor
             Btn(client, "Pasang / perbaiki printer", 24, 240, 512, 48, true, Install);
             Btn(client, "Tes cetak", 24, 300, 250, 36, false, () => TestClient());
             Btn(client, "Hapus printer dari PC ini", 286, 300, 250, 36, false, Remove);
-            Lbl(client, "Kalau suatu hari berhenti mencetak, buka aplikasi ini dan tekan Pasang / perbaiki lagi.", 24, 348, 512, 44, Soft);
+            Lbl(client, "Kalau IP PC induk berubah, PC ini menyesuaikan sendiri dalam beberapa menit.", 24, 348, 512, 44, Soft);
 
             Shown += (s, e) => { Show(File.Exists(Work.PaketIni) ? client : home); QuietCheck(); };
             FormClosing += (s, e) => { if (busy && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Say("Tunggu, proses belum selesai.", Bad); } };
@@ -351,7 +385,7 @@ namespace PrinterKantor
                 if (i == null) return;
                 if (MessageBox.Show(this, "Pasang versi " + i.Get("versi") + "?\r\n\r\n" + i.Get("catatan"), Text, MessageBoxButtons.YesNo) != DialogResult.Yes) return;
                 bool ok = false;
-                Do("Memasang update...", () => { Updater.Apply(i, Work.Here, Work.InstallDir, Line); ok = true; return "Update terpasang. Membuka ulang..."; }, () =>
+                Do("Memasang update...", () => { Updater.Apply(i, Work.Here, Line); ok = true; return "Update terpasang. Membuka ulang..."; }, () =>
                 {
                     if (!ok) return;
                     Process.Start(Path.Combine(Work.Here, Work.AppExe)); Close();
@@ -386,7 +420,7 @@ namespace PrinterKantor
                 using (var v = Work.Service())
                     if (v != null && v.Status == ServiceControllerStatus.Running)
                     {
-                        s = "Berbagi: AKTIF\r\nIP PC ini: " + string.Join(", ", Finder.LocalIps()) + "\r\nSebaiknya IP ini dikunci di router (DHCP reservation).";
+                        s = "Berbagi: AKTIF\r\nIP PC ini: " + string.Join(", ", Finder.LocalIps()) + "\r\nIP boleh berubah. PC klien mengikuti otomatis.";
                         hostState.ForeColor = Good;
                     }
             }
@@ -481,7 +515,7 @@ namespace PrinterKantor
         void Remove()
         {
             if (MessageBox.Show(this, "Hapus printer kantor dari PC ini?", Text, MessageBoxButtons.YesNo) != DialogResult.Yes) return;
-            Do("Menghapus...", () => { var q = Work.OurQueues(); q.ForEach(Spool.Delete); return q.Count == 0 ? "Tidak ada yang perlu dihapus." : "Printer sudah dihapus."; }, null);
+            Do("Menghapus...", () => { var q = Work.OurQueues(); Work.RemoveClient(); return q.Count == 0 ? "Tidak ada yang perlu dihapus." : "Printer sudah dihapus."; }, null);
         }
     }
 

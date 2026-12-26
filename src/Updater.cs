@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Security.Cryptography;
-using System.ServiceProcess;
 
 namespace PrinterKantor
 {
@@ -40,7 +39,7 @@ namespace PrinterKantor
             return v > Current ? d : null;
         }
 
-        public static void Apply(Dictionary<string, string> info, string dir, string serviceDir, Action<string> log)
+        public static void Apply(Dictionary<string, string> info, string dir, Action<string> log)
         {
             string v = Version.Parse(info.Get("versi")).ToString(), tmp = Path.Combine(dir, "update-baru");
             if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
@@ -57,15 +56,11 @@ namespace PrinterKantor
                 }
                 log("Memasang versi " + v + "...");
                 Swap(tmp, dir, Files);
-                using (var s = Work.Service())
-                    if (s != null)
-                    {
-                        log("Memperbarui layanan di PC induk...");
-                        if (s.Status != ServiceControllerStatus.Stopped) { s.Stop(); s.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(30)); }
-                        try { File.Copy(Path.Combine(dir, Work.SvcExe), Path.Combine(serviceDir, Work.SvcExe), true); }
-                        finally { s.Start(); }
-                        s.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(30));
-                    }
+                if (Work.HasService())
+                {
+                    log("Memperbarui layanan...");
+                    Work.PutServiceExe(Path.Combine(dir, Work.SvcExe));
+                }
             }
             finally { try { Directory.Delete(tmp, true); } catch { } }
         }
