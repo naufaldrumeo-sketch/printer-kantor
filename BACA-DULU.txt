@@ -1,0 +1,33 @@
+PRINTER KANTOR
+Berbagi printer USB ke PC lain lewat WiFi. Windows 8 sampai 11, 64-bit.
+
+PC INDUK (yang tercolok printer)
+1. Pastikan driver Epson terpasang dan printer bisa mencetak dari PC ini.
+2. Ekstrak ZIP, jalankan PrinterKantor.exe, pilih PC Induk.
+3. Pilih printer, tekan "1. Aktifkan PC induk".
+4. Colok flashdisk, tekan "2. Buat paket klien".
+
+PC KLIEN (PC lain)
+1. Salin folder PaketPrinterKantor dari flashdisk ke PC ini.
+2. Jalankan PrinterKantor.exe di folder itu.
+3. Tekan "Pasang / perbaiki printer", lalu "Tes cetak".
+Simpan foldernya, untuk update dan perbaikan nanti.
+
+KALAU WINDOWS MEMPERINGATKAN
+Aplikasi ini belum punya tanda tangan digital berbayar, jadi SmartScreen bisa muncul.
+Kalau filenya memang dari repo resmi: More info > Run anyway.
+
+KALAU TIDAK BISA MENCETAK
+- PC induk harus menyala, tidak tidur, dan memakai WiFi yang sama (bukan WiFi tamu).
+- Buka aplikasi di PC klien, tekan "Pasang / perbaiki printer" lagi. Ini juga membetulkan IP yang berubah.
+- Supaya IP tidak berubah, kunci IP PC induk di router (DHCP reservation).
+- Router: matikan "AP Isolation" / "Client Isolation".
+- Catatan error ada di PC induk: tombol "Buka catatan".
+
+BATASAN
+- Scan L3210 tetap hanya dari PC induk.
+- Level tinta tidak terlihat di PC klien.
+- Semua PC di jaringan WiFi yang sama bisa mengirim cetakan ke printer ini.
+
+UPDATE
+Klik "Cek update" di bawah aplikasi. Dijalankan di tiap PC, termasuk PC induk.

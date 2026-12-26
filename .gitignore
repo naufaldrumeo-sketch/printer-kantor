@@ -1,0 +1,5 @@
+build/
+PaketPrinterKantor/
+src/*.res
+src/*.rc
+src/svc.manifest

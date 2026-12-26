@@ -1,0 +1,4 @@
+versi=1.0.0
+catatan=Versi pertama
+PrinterKantor.exe=62b426168b2a16a8501000bd438eb87852b2c0b024e728f8b8e16f5f392b1513
+PrinterKantorService.exe=bfd8cf5b507510a7c2a97b2c882e136a5e7d1bd73879692d796465a2425ce28c
